@@ -314,6 +314,11 @@
   .chip.q3 { background: var(--q3-soft); color: var(--q3); }
   .chip.q4 { background: var(--q4-soft); color: var(--q4); }
   .chip.st { background: var(--surface-2); color: var(--ink-soft); }
+  /* Task type: Admin is quiet, Project is outlined, so the two read apart at a glance */
+  .chip.ty { background: none; border: 1px solid var(--line); color: var(--ink-soft); }
+  .chip.ty.project { border-color: var(--ink-faint); color: var(--ink); }
+  /* The task's picture, small, at the right of its row in the List */
+  .row-thumb { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex: none; align-self: center; border: 1px solid var(--line-soft); }
   .star-btn { flex: none; color: var(--ink-faint); padding: 2px; margin-top: -1px; }
   .star-btn:hover { color: var(--q3); }
   .star-btn.on { color: var(--q3); }
@@ -453,7 +458,7 @@
   .drag-hint { font-size: 12px; color: var(--ink-faint); padding: 4px 2px 10px; }
 
   /* ---------- Board ---------- */
-  .board { display: grid; grid-template-columns: repeat(4, minmax(230px, 1fr)); gap: 10px; align-items: start; overflow-x: auto; padding-bottom: 10px; }
+  .board { display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 10px; align-items: start; overflow-x: auto; padding-bottom: 10px; }
   .col {
     background: var(--surface-2);
     border-radius: var(--radius);
@@ -702,7 +707,7 @@
     .ax.horiz { display: none; }
     .ax.vert { display: none; }
     .matrix-wrap .quad { grid-column: 1 / -1; min-height: 0; }
-    .board { grid-template-columns: repeat(4, 82vw); }
+    .board { grid-template-columns: repeat(5, 82vw); }
     /* List in columns: on a phone the groups of a master group stack, with no sideways scrolling */
     .board.mboard { grid-template-columns: 1fr !important; overflow-x: visible; }
     .tabbar {
@@ -935,12 +940,22 @@
   .cc .att-opts { display: flex; flex-wrap: wrap; gap: 6px; }
   .cc .att-btn { min-height: 32px; padding: 5px 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); font-size: 12px; font-weight: 500; color: var(--ink-3); text-align: left; display: inline-flex; align-items: center; }
   .cc .att-btn:hover { background: var(--sub); text-decoration: none; }
-  .cc .att-btn.rec { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  /* An option that has been chosen (not yet signed off) is filled; the recommended one carries a small note */
+  .cc .att-btn.chosen { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .cc .att-btn.opt { flex-direction: column; align-items: flex-start; gap: 0; }
+  .cc .att-btn small { font-size: 10.5px; font-weight: 400; opacity: 0.75; }
   .cc .att-btn:disabled { opacity: 0.5; }
-  .cc .att-form { display: flex; gap: 6px; }
-  .cc .att-form input { flex: 1 1 auto; min-width: 0; height: 32px; border: 1px solid var(--line); border-radius: 8px; padding: 0 9px; font-size: 12px; background: var(--panel); outline: none; }
-  .cc .att-form input:focus { border-color: var(--accent); }
-  .cc .att-form input::placeholder { color: var(--ink-faint); }
+  .cc .att-text { width: 100%; min-width: 0; height: 32px; border: 1px solid var(--line); border-radius: 8px; padding: 0 9px; font-size: 12px; background: var(--panel); outline: none; }
+  .cc .att-text:focus { border-color: var(--accent); }
+  .cc .att-text::placeholder { color: var(--ink-faint); }
+  /* A card with a task opens it when pressed; that never signs the item off */
+  .cc .att-card.can-open { cursor: pointer; }
+  .cc .att-card.can-open:hover { box-shadow: 0 0 0 1px var(--line); }
+  /* Signing off takes two deliberate steps: tick the box, then Confirm */
+  .cc .att-sign { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
+  .cc .att-tick { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500; color: var(--ink-3); cursor: pointer; min-height: 32px; white-space: nowrap; }
+  .cc .att-tick input { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; }
+  .cc .att-confirm:not(:disabled) { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 
   /* The brief's notes on each business, folded away under the whole picture */
   .cc .cos-biz { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
@@ -1145,7 +1160,7 @@ let ui = {
   groupBy: 'project',      // project | due | quadrant
   sortBy: 'due',           // due | added
   layout: 'rows',          // rows | tiles (list view)
-  fQuad: '', fPri: '', fStatus: '',   // list view filters ('' = any)
+  fQuad: '', fPri: '', fStatus: '', fType: '',   // list view filters ('' = any)
   filterProject: null,     // project id or null
   filterArea: null,        // area (group) id or null
   search: '',
@@ -1200,8 +1215,8 @@ function save() {
 
 const baseline = { tasks: {}, projects: {}, areas: {}, settings: null };
 
-const taskToRow = (t) => ({ id: t.id, title: t.title, notes: t.notes || '', project_id: t.projectId || null, area_id: t.areaId || null, parent_id: t.parentId || null, due: t.due || null, quadrant: t.quadrant || null, priority: t.priority || null, status: t.status || 'todo', focus: !!t.focus, steps: t.steps || [], sort_order: t.sortOrder || 0, created_at: t.createdAt || 0, completed_at: t.completedAt || null, waiting_on: t.waitingOn || null, follow_up: t.followUp || null, image_path: t.imagePath || null, image_thumb: t.imageThumb || null });
-const rowToTask = (r) => ({ id: r.id, title: r.title, notes: r.notes || '', projectId: r.project_id || null, areaId: r.area_id || null, parentId: r.parent_id || null, due: r.due || null, quadrant: r.quadrant || null, priority: r.priority || null, status: r.status || 'todo', focus: !!r.focus, steps: Array.isArray(r.steps) ? r.steps : [], sortOrder: Number(r.sort_order) || 0, createdAt: Number(r.created_at) || 0, completedAt: r.completed_at === null ? null : Number(r.completed_at), updatedAt: r.updated_at || null, waitingOn: r.waiting_on || null, followUp: r.follow_up || null, imagePath: r.image_path || null, imageThumb: r.image_thumb || null, currentStatus: r.current_status || null, statusAt: r.status_at || null });
+const taskToRow = (t) => ({ id: t.id, title: t.title, notes: t.notes || '', project_id: t.projectId || null, area_id: t.areaId || null, parent_id: t.parentId || null, due: t.due || null, quadrant: t.quadrant || null, priority: t.priority || null, status: t.status || 'todo', focus: !!t.focus, steps: t.steps || [], sort_order: t.sortOrder || 0, created_at: t.createdAt || 0, completed_at: t.completedAt || null, waiting_on: t.waitingOn || null, follow_up: t.followUp || null, image_path: t.imagePath || null, image_thumb: t.imageThumb || null, task_type: taskTypeOf(t) });
+const rowToTask = (r) => ({ id: r.id, title: r.title, notes: r.notes || '', projectId: r.project_id || null, areaId: r.area_id || null, parentId: r.parent_id || null, due: r.due || null, quadrant: r.quadrant || null, priority: r.priority || null, status: r.status || 'todo', focus: !!r.focus, steps: Array.isArray(r.steps) ? r.steps : [], sortOrder: Number(r.sort_order) || 0, createdAt: Number(r.created_at) || 0, completedAt: r.completed_at === null ? null : Number(r.completed_at), updatedAt: r.updated_at || null, waitingOn: r.waiting_on || null, followUp: r.follow_up || null, imagePath: r.image_path || null, imageThumb: r.image_thumb || null, taskType: r.task_type || null, currentStatus: r.current_status || null, statusAt: r.status_at || null });
 /* currentStatus and statusAt are deliberately not in taskToRow. The database refreshes them whenever an update
    is logged on a task, so the app only reads them here and writes them on their own (pushStatusLine). That way a
    stale copy on one device can never overwrite a newer status line. */
@@ -1573,7 +1588,7 @@ function addTask(fields) {
     id: uid(), title: '', notes: '', projectId: null, areaId: null, parentId: null, due: null,
     quadrant: null, priority: null, status: 'todo', focus: false, steps: [],
     sortOrder: minOrder - 1, createdAt: Date.now(), completedAt: null,
-    waitingOn: null, followUp: null, currentStatus: null, statusAt: null,
+    waitingOn: null, followUp: null, currentStatus: null, statusAt: null, taskType: null,
   }, fields);
   if (!t.title.trim()) return null;
   state.tasks.unshift(t);
@@ -1880,8 +1895,15 @@ const STATUSES = [
   { key: 'todo', name: 'To do' },
   { key: 'doing', name: 'In progress' },
   { key: 'waiting', name: 'Waiting on' },
+  { key: 'hold', name: 'On hold' },
   { key: 'done', name: 'Done' },
 ];
+
+/* A task is Admin (quick follow-ups, readings, invoices, confirmations) or Project (substantial work),
+   or not labelled yet. */
+const TASK_TYPES = [{ key: 'admin', name: 'Admin' }, { key: 'project', name: 'Project' }];
+function taskTypeOf(t) { return t && (t.taskType === 'admin' || t.taskType === 'project') ? t.taskType : null; }
+function taskTypeName(t) { const k = taskTypeOf(t); return k === 'admin' ? 'Admin' : k === 'project' ? 'Project' : ''; }
 
 function statusName(key) { const s = STATUSES.find(s => s.key === key); return s ? s.name : key; }
 
@@ -1899,6 +1921,7 @@ function taskRowHTML(t, opts) {
   if (t.due && !opts.hideDue) {
     meta.push('<span class="m-due ' + dueClass(t.due) + '">' + esc(fmtDue(t.due)) + '</span>');
   }
+  if (taskTypeOf(t)) meta.push('<span class="chip ty ' + taskTypeOf(t) + '" title="' + (taskTypeOf(t) === 'admin' ? 'Quick admin' : 'Project work') + '">' + taskTypeName(t) + '</span>');
   if (t.priority && !opts.hidePriority) {
     const pcls = t.priority >= 1 && t.priority <= 4 ? 'q' + (t.priority === 2 ? 3 : t.priority === 3 ? 2 : t.priority) : 'q4';
     meta.push('<span class="chip ' + pcls + '">P' + t.priority + '</span>');
@@ -1911,7 +1934,7 @@ function taskRowHTML(t, opts) {
     if (t.waitingOn) meta.push('<span class="chip st" title="Waiting on">' + (opts.hideStatus ? '' : 'Waiting on ') + esc(t.waitingOn) + '</span>');
     else if (!opts.hideStatus) meta.push('<span class="chip st">' + esc(statusName('waiting')) + '</span>');
     if (t.followUp) meta.push('<span class="m-due ' + dueClass(t.followUp) + '" title="Date to chase this up">Follow up ' + esc(fmtDueIn(t.followUp)) + '</span>');
-  } else if (!opts.hideStatus && t.status === 'doing') {
+  } else if (!opts.hideStatus && (t.status === 'doing' || t.status === 'hold')) {
     meta.push('<span class="chip st">' + esc(statusName(t.status)) + '</span>');
   }
   const stepTotal = (t.steps || []).length;
@@ -1940,6 +1963,7 @@ function taskRowHTML(t, opts) {
     '<div class="t-body"><div class="t-title">' + esc(t.title) + '</div>' +
     (meta.length ? '<div class="t-meta">' + meta.join('') + '</div>' : '') +
     '</div>' +
+    (opts.thumb ? thumbImg(t, 'row-thumb') : '') +
     '<button class="star-btn' + (t.focus ? ' on' : '') + '" data-act="focus" aria-label="Toggle Today focus" title="Add to Today">' + (t.focus ? ICONS.star : ICONS.starOff) + '</button>' +
     '</div>';
 }
@@ -2214,6 +2238,7 @@ function applyListFilters(list) {
   if (ui.fQuad !== '') out = out.filter(t => ui.fQuad === '0' ? !t.quadrant : t.quadrant === Number(ui.fQuad));
   if (ui.fPri !== '') out = out.filter(t => ui.fPri === '0' ? !t.priority : t.priority === Number(ui.fPri));
   if (ui.fStatus !== '') out = out.filter(t => t.status === ui.fStatus);
+  if (ui.fType !== '') out = out.filter(t => ui.fType === '0' ? !taskTypeOf(t) : taskTypeOf(t) === ui.fType);
   return out;
 }
 
@@ -2221,7 +2246,7 @@ function renderList() {
   const open = applyListFilters(openTasks());
   const done = doneTasks();
   const s = state.settings;
-  const filtersOn = ui.fQuad !== '' || ui.fPri !== '' || ui.fStatus !== '';
+  const filtersOn = ui.fQuad !== '' || ui.fPri !== '' || ui.fStatus !== '' || ui.fType !== '';
   const inColumns = ui.layout === 'columns';
   let html = '<div class="toolbar">' +
     (inColumns ? '' : '<span class="tool-label">Group by</span><div class="seg">' +
@@ -2247,6 +2272,9 @@ function renderList() {
     '<option value="0"' + (ui.fPri === '0' ? ' selected' : '') + '>No priority</option></select>' +
     '<select class="mini-select" data-f="fStatus" aria-label="Filter by status"><option value="">Any status</option>' +
     STATUSES.filter(st => st.key !== 'done').map(st => '<option value="' + st.key + '"' + (ui.fStatus === st.key ? ' selected' : '') + '>' + st.name + '</option>').join('') + '</select>' +
+    '<select class="mini-select" data-f="fType" aria-label="Filter by type"><option value="">Any type</option>' +
+    TASK_TYPES.map(ty => '<option value="' + ty.key + '"' + (ui.fType === ty.key ? ' selected' : '') + '>' + ty.name + '</option>').join('') +
+    '<option value="0"' + (ui.fType === '0' ? ' selected' : '') + '>No type</option></select>' +
     (filtersOn ? '<button class="link-btn" data-clearfilters>Clear filters</button>' : '') +
     '</div>';
   if (ui.sortBy === 'manual') {
@@ -2259,7 +2287,7 @@ function renderList() {
 
   const openIds = new Set(open.map(t => t.id));
   const rowPlusKids = (t, opts, depth) => {
-    let out = taskRowHTML(t, Object.assign({}, opts, { indent: depth }));
+    let out = taskRowHTML(t, Object.assign({}, opts, { indent: depth, thumb: true }));
     if (ui.layout !== 'tiles') {
       for (const c of childTasksOf(t.id).filter(c => openIds.has(c.id)).sort(listSort())) {
         out += rowPlusKids(c, opts, (depth || 0) + 1);
@@ -2268,7 +2296,7 @@ function renderList() {
     return out;
   };
   const wrap = (items, opts) => {
-    if (ui.layout === 'tiles') return '<div class="tile-grid">' + rowsHTML([...items].sort(listSort()), opts) + '</div>';
+    if (ui.layout === 'tiles') return '<div class="tile-grid">' + rowsHTML([...items].sort(listSort()), Object.assign({}, opts, { thumb: true })) + '</div>';
     // children render indented under their parent, not as separate top-level rows
     const tops = [...items].filter(t => !(t.parentId && openIds.has(t.parentId))).sort(listSort());
     return tops.map(t => rowPlusKids(t, opts || {}, 0)).join('');
@@ -3071,6 +3099,9 @@ function openEdit(id) {
     '<div style="flex:1;min-width:140px"><label class="f-label" for="etDue">Due date</label><input class="f-input" id="etDue" type="date" value="' + (t.due || '') + '"></div>' +
     '</div>' +
     '<div class="f-row"><span class="f-label" title="Your own 1 to 4 ranking, shown in the Priority view">Priority</span><div class="pick-row" id="etPris">' + priBtns + '</div></div>' +
+    '<div class="f-row"><span class="f-label" title="Admin: quick follow-ups, readings, invoices, confirmations. Project: substantial work.">Type</span><div class="pick-row" id="etTypes">' +
+    TASK_TYPES.map(ty => '<button class="pick' + (taskTypeOf(t) === ty.key ? ' on' : '') + '" data-type="' + ty.key + '">' + ty.name + '</button>').join('') +
+    '<button class="pick' + (!taskTypeOf(t) ? ' on' : '') + '" data-type="">Not set</button></div></div>' +
     '<div class="f-row"><span class="f-label">Status</span><div class="pick-row" id="etStats">' + statBtns + '</div>' +
     '<div class="wait-row">' +
     '<div><label class="f-label" for="etWait">Waiting on<span class="f-aside">optional</span></label><input class="f-input" id="etWait" maxlength="80" autocomplete="off" placeholder="Who or what, e.g. Arjen, an agent" value="' + esc(t.waitingOn || '') + '"></div>' +
@@ -3087,7 +3118,7 @@ function openEdit(id) {
 
   const root = document.getElementById('modalRoot');
   // Steps keep every field they came with (an agent may have set a due date), not just the ones shown here
-  const local = { quadrant: t.quadrant, status: t.status, focus: t.focus, priority: t.priority, deleteArmed: false,
+  const local = { quadrant: t.quadrant, status: t.status, focus: t.focus, priority: t.priority, taskType: taskTypeOf(t), deleteArmed: false,
     parentId: t.parentId || null, backTo: null, dateOpen: null,
     steps: (t.steps || []).map(st => Object.assign({}, st, { id: st.id || uid(), title: st.title, done: !!st.done })) };
   const detachBtn = root => {
@@ -3215,6 +3246,12 @@ function openEdit(id) {
     local.priority = Number(b.dataset.pri) || null;
     root.querySelectorAll('#etPris .pick').forEach(x => x.classList.toggle('on', (Number(x.dataset.pri) || null) === local.priority));
   });
+  root.querySelector('#etTypes').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-type]');
+    if (!b) return;
+    local.taskType = b.dataset.type || null;
+    root.querySelectorAll('#etTypes .pick').forEach(x => x.classList.toggle('on', (x.dataset.type || null) === local.taskType));
+  });
 
   // Status and the optional "Waiting on" pair move together: naming who it waits on (or a date to
   // chase) marks the task as waiting, and putting it back into play clears them.
@@ -3263,6 +3300,7 @@ function openEdit(id) {
     cur.due = root.querySelector('#etDue').value || null;
     cur.quadrant = local.quadrant;
     cur.priority = local.priority;
+    cur.taskType = local.taskType;
     cur.focus = local.focus;
     cur.steps = local.steps;
     cur.parentId = local.parentId;
@@ -3841,7 +3879,7 @@ document.getElementById('content').addEventListener('click', (e) => {
   if (sortBtn) { ui.sortBy = sortBtn.dataset.sort; persistListPrefs(); render(); return; }
   const layoutBtn = e.target.closest('[data-layout]');
   if (layoutBtn) { ui.layout = layoutBtn.dataset.layout; persistListPrefs(); render(); return; }
-  if (e.target.closest('[data-clearfilters]')) { ui.fQuad = ''; ui.fPri = ''; ui.fStatus = ''; render(); return; }
+  if (e.target.closest('[data-clearfilters]')) { ui.fQuad = ''; ui.fPri = ''; ui.fStatus = ''; ui.fType = ''; render(); return; }
   if (e.target.closest('[data-toggledone]')) { ui.showDone = !ui.showDone; render(); return; }
   if (e.target.closest('[data-clearproj]')) { ui.filterProject = null; render(); return; }
   const row = e.target.closest('[data-task]');
@@ -3972,7 +4010,7 @@ const cc = {
   planOpen: ccRecall('planOpen', true),
   homePeriod: 'Week',
   actFilter: 'All', actShown: ACTIVITY_PAGE,
-  fleetOpen: null, cosBizOpen: {}, ansDraft: {},
+  fleetOpen: null, cosBizOpen: {}, att: ccRecall('att', {}) || {},
   makeLive: null, msgDraft: '', listening: false,
   taskActs: {}, actVersion: 0,
 };
@@ -4057,7 +4095,7 @@ const CHEV = '<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill=
 
 /* ---------- Task rules ---------- */
 const isDone = (t) => t.status === 'done';
-const isLive = (t) => !isDone(t) && ([1, 2, 3].includes(t.priority) || !!t.focus);
+const isLive = (t) => !isDone(t) && t.status !== 'hold' && ([1, 2, 3].includes(t.priority) || !!t.focus);   // a task on hold is parked
 const isParked = (t) => !isDone(t) && !isLive(t);
 const noPriority = (t) => !isDone(t) && !t.priority;
 const inPlan = (t) => isLive(t) && (t.priority === 1 || t.priority === 2 || !!t.focus);
@@ -4219,7 +4257,8 @@ function attentionItems() {
   D.questions.filter(q => !q.answered_at).forEach(q => {
     const task = q.task_id ? getTask(q.task_id) || null : null;
     items.push({ kind: 'q', id: q.id, at: ms(q.at) || 0, stream: q.stream || (task ? taskStream(task) : null), task, who: q.who || 'Chief of Staff',
-      text: q.question, reason: q.reason, options: optionLabels(q.options), recommended: Number.isInteger(q.recommended) ? q.recommended : 0 });
+      text: q.question, reason: q.reason, review: q.kind === 'review', link: q.link || null,
+      options: q.kind === 'review' ? [] : optionLabels(q.options), recommended: Number.isInteger(q.recommended) ? q.recommended : 0 });
   });
   const seen = new Set();
   D.briefs.forEach(b => {   // newest first: only the latest brief of each kind can still be asking
@@ -4240,30 +4279,68 @@ function attentionItems() {
   });
   return items.sort((a, b) => b.at - a.at);
 }
+/* What Ifran has chosen or typed on a card but not yet signed off. Kept on this device so a
+   refresh does not lose it. Nothing is recorded anywhere until he ticks the box and presses Confirm. */
+function attDraft(key) { return cc.att[key] || (cc.att[key] = { opt: null, text: '', tick: false }); }
+function attPeek(key) { return cc.att[key] || { opt: null, text: '', tick: false }; }   // reading never creates an entry
+function attStore() {
+  Object.keys(cc.att).forEach(k => { const d = cc.att[k]; if (!d || (d.opt == null && !d.text && !d.tick)) delete cc.att[k]; });
+  ccStore('att', cc.att);
+}
+/* A card never resolves on a click. Pressing the card opens its task (to view it, change its priority,
+   put it on hold or edit it); choosing an option only marks the choice; the item is signed off only
+   when the box is ticked and Confirm is pressed. */
 function attentionCard(it, L) {
   const key = it.kind + '-' + it.id;
-  const lead = it.kind === 'j' ? esc(it.who) + (it.job.status === 'Stuck' ? ' is stuck' : ' needs you') : esc(it.who) + ' asks';
-  let html = '<div class="att-card" style="background:' + L.soft + '"><span class="att-who" style="color:' + L.ink + '">' + lead + '<i>' + esc(fmtWhen(it.at)) + '</i></span>' +
+  const d = attPeek(key);
+  const review = it.kind === 'q' && it.review;
+  const lead = it.kind === 'j' ? esc(it.who) + (it.job.status === 'Stuck' ? ' is stuck' : ' needs you')
+    : review ? 'To review, from ' + esc(it.who) : esc(it.who) + ' asks';
+  const open = it.task ? ' data-cc="att-open" data-tid="' + esc(it.task.id) + '" title="Open the task. This does not sign the item off."' : '';
+  let html = '<div class="att-card' + (it.task ? ' can-open' : '') + '" style="background:' + L.soft + '"' + open + '>' +
+    '<span class="att-who" style="color:' + L.ink + '">' + lead + '<i>' + esc(fmtWhen(it.at)) + '</i></span>' +
     '<p class="att-q">' + esc(it.text) + '</p>' + (it.reason ? '<p class="att-why">' + esc(it.reason) + '</p>' : '') +
-    (it.task ? '<span class="att-task">' + taskBtn(it.task.id, '<span class="muted">On:</span> ' + esc(it.task.title)) + '</span>' : '');
-  if (it.kind === 'j') {
-    const out = safeUrl(it.job.output_url);
-    html += '<div class="att-opts">' + (out ? '<a class="att-btn" href="' + esc(out) + '" target="_blank" rel="noopener noreferrer">Open output</a>' : '') +
-      (it.job.finished_at ? '<button type="button" class="att-btn" data-cc="job-done" data-id="' + esc(it.id) + '">Mark as dealt with</button>' : '') + '</div>';
-    return html + '</div>';
-  }
+    (it.task ? '<span class="att-task"><span class="muted">On:</span> ' + esc(it.task.title) + '</span>' : '');
+  const link = it.kind === 'j' ? safeUrl(it.job.output_url) : safeUrl(it.link);
+  if (link) html += '<div class="att-opts"><a class="att-btn" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + (it.kind === 'j' ? 'Open output' : review ? 'Open what is to be reviewed' : 'Open the link') + '</a></div>';
   if (it.options.length) {
-    html += '<div class="att-opts">' + it.options.map((o, i) => '<button type="button" class="att-btn' + (i === it.recommended ? ' rec' : '') + '" data-cc="ans-opt" data-kind="' + it.kind + '" data-id="' + esc(it.id) + '" data-i="' + i + '"' +
-      (i === it.recommended ? ' title="The option recommended to you"' : '') + '>' + esc(o) + '</button>').join('') + '</div>';
+    html += '<div class="att-opts" role="group" aria-label="Options">' + it.options.map((o, i) => '<button type="button" class="att-btn opt' + (d.opt === i ? ' chosen' : '') + '" data-cc="att-opt" data-key="' + esc(key) + '" data-i="' + i + '" aria-pressed="' + (d.opt === i) + '"' +
+      (i === it.recommended ? ' title="The option recommended to you"' : '') + '>' + esc(o) + (i === it.recommended ? '<small>recommended</small>' : '') + '</button>').join('') + '</div>';
   }
-  return html + '<form class="att-form" data-form="ans" data-kind="' + it.kind + '" data-id="' + esc(it.id) + '"><label class="vh" for="ans-' + esc(key) + '">Your answer</label>' +
-    '<input id="ans-' + esc(key) + '" data-ans="' + esc(key) + '" type="text" autocomplete="off" placeholder="' + (it.options.length ? 'Or answer in your own words' : 'Type your answer') + '" value="' + esc(cc.ansDraft[key] || '') + '">' +
-    '<button type="submit" class="att-btn">Send</button></form></div>';
+  if (it.kind !== 'j') {
+    const ph = review ? 'Comment (optional)' : it.options.length ? 'Or answer in your own words' : 'Type your answer';
+    html += '<label class="vh" for="ans-' + esc(key) + '">' + (review ? 'Comment' : 'Your answer') + '</label>' +
+      '<input class="att-text" id="ans-' + esc(key) + '" data-ans="' + esc(key) + '" type="text" autocomplete="off" placeholder="' + ph + '" value="' + esc(d.text || '') + '">';
+  }
+  const tickLabel = it.kind === 'j' ? 'Dealt with' : review ? 'Reviewed' : 'Decided';
+  return html + '<div class="att-sign"><label class="att-tick"><input type="checkbox" id="tick-' + esc(key) + '" data-tick="' + esc(key) + '"' + (d.tick ? ' checked' : '') + '>' + tickLabel + '</label>' +
+    '<button type="button" class="att-btn att-confirm" data-cc="att-confirm" data-kind="' + it.kind + '" data-id="' + esc(it.id) + '"' + (d.tick ? '' : ' disabled') + ' title="Tick the box, then press Confirm to sign this off">Confirm</button></div></div>';
+}
+/* Sign an item off: only ever called from Confirm, with the box ticked. */
+async function confirmAttention(kind, id) {
+  const key = kind + '-' + id;
+  const d = attPeek(key);
+  if (!d.tick) { toast('Tick the box first, then press Confirm'); return; }
+  const it = attentionItems().find(x => x.kind === kind && x.id === id);
+  if (!it) return;
+  const own = String(d.text || '').trim();
+  let ok = false;
+  if (kind === 'j') ok = await jobDealtWith(id);
+  else if (kind === 'd') {
+    if (!own && d.opt == null) { toast('Choose an option or type your answer, then Confirm'); return; }
+    ok = await decide(id, d.opt, own);
+  } else if (it.review) ok = await answerQuestion(id, 'Reviewed and signed off' + (own ? ': ' + own : ''));
+  else {
+    const ans = own || (d.opt != null ? it.options[d.opt] : '');
+    if (!ans) { toast('Choose an option or type your answer, then Confirm'); return; }
+    ok = await answerQuestion(id, ans);
+  }
+  if (ok) { delete cc.att[key]; attStore(); render(); }
 }
 function attentionPanel() {
   const items = attentionItems();
   const head = '<div class="plan-head"><div class="t"><h2>Needs your attention' + (items.length ? '<span class="att-n">' + items.length + '</span>' : '') + '</h2>' +
-    '<span>' + (items.length ? 'Questions and jobs waiting on your direction. Answer here and it is logged on the task.' : (cc.loaded ? 'Nothing is waiting on your direction.' : 'Loading…')) + '</span></div></div>';
+    '<span>' + (items.length ? 'Each stays here until you tick it and press Confirm. Press a card to open its task; that does not sign it off.' : (cc.loaded ? 'Nothing is waiting on your direction.' : 'Loading…')) + '</span></div></div>';
   if (!items.length) return '<section class="panel att-empty" aria-label="Needs your attention">' + head + '</section>';
   // One column per business, like the Action plan; anything without a business sits under General
   const cols = [];
@@ -4385,7 +4462,7 @@ function actionPlan() {
     body = cols.length ? '<div class="plan-grid" id="plan-body">' + cols.map(c => {
       const L = c.b.L;
       const items = c.items.slice(0, 3).map(t => {
-        const note = planNote(t);
+        const note = [taskTypeName(t), planNote(t)].filter(Boolean).join(' · ');
         return '<button type="button" class="plan-item" data-task="' + esc(t.id) + '" title="Open this task" style="background:' + L.soft + '"><span class="p" style="color:' + L.ink + '">' + (t.priority === 1 ? 'P1' : t.priority === 2 ? 'P2' : 'Focus') + '</span><span class="x"><b>' + esc(t.title) + '</b>' + (note ? '<span style="color:' + L.ink + '">' + esc(note) + '</span>' : '') + '</span>' + thumbImg(t, 'plan-thumb') + '</button>';
       }).join('');
       const more = c.items.length > 3 ? '<a class="more" href="' + c.b.href + '">+ ' + (c.items.length - 3) + ' more</a>' : '';
@@ -4520,13 +4597,13 @@ function businessPage(a) {
   const pNow = '<section class="panel sec" aria-label="Priority now"><h2>Priority now</h2>' + (now.length ? rowsHTML(now, rowOpts) : '<p class="cc-empty">Nothing at priority 1, priority 2 or starred here.</p>') + '</section>';
   const pRest = '<section class="panel sec" aria-label="Everything else live"><h2>Everything else live</h2>' + (rest.length ? rowsHTML(rest, rowOpts) : '<p class="cc-empty">No other live work here.</p>') + '</section>';
   const pAgents = '<section class="panel sec" aria-label="Agents on this business"><h2>Agents on this business</h2>' + (jobs.length ? jobs.map(jobCard).join('') : '<p class="cc-empty">No agents are working on this business. When your Chief of Staff hands work here, each job shows its progress in this panel.</p>') + '</section>';
-  const pParked = '<section class="panel sec" aria-label="Parked for later"><h2>Parked for later</h2><span class="sub">Priority 4 and anything without a priority. They don’t count against you.</span>' +
+  const pParked = '<section class="panel sec" aria-label="Parked for later"><h2>Parked for later</h2><span class="sub">Priority 4, anything without a priority, and anything on hold. They don’t count against you.</span>' +
     (parked.length ? '<div class="parked">' + parked.map(t => {
       const picking = cc.makeLive === t.id;
       const ctrl = picking
         ? '<span class="vh">Choose a priority for ' + esc(t.title) + '</span>' + [1, 2, 3].map(p => '<button type="button" class="pb pri" data-cc="set-pri" data-tid="' + esc(t.id) + '" data-p="' + p + '">P' + p + '</button>').join('') + '<button type="button" class="pb" data-cc="make-live-cancel">Cancel</button>'
         : '<button type="button" class="pb" data-cc="make-live" data-tid="' + esc(t.id) + '" aria-label="Make ' + esc(t.title) + ' live">Make live</button>';
-      return '<div class="pchip">' + taskBtn(t.id, esc(t.title), 'tt') + (noPriority(t) ? '<span class="np">No priority</span>' : '') + ctrl + '</div>';
+      return '<div class="pchip">' + taskBtn(t.id, esc(t.title), 'tt') + (t.status === 'hold' ? '<span class="np">On hold</span>' : noPriority(t) ? '<span class="np">No priority</span>' : '') + ctrl + '</div>';
     }).join('') + '</div>' : '<p class="cc-empty">Nothing parked here.</p>') + '</section>';
   const pActs = '<section class="panel sec" aria-label="Activity on this business" style="gap:2px"><h2 style="margin-bottom:6px">Activity on this business</h2>' +
     (acts.length ? acts.map(x => { const t = x.task_id ? getTask(x.task_id) : null; return '<div class="srow"><span class="w">' + esc(fmtWhen(ms(x.at))) + '</span><span class="x"><b>' + esc(whoLabel(x.who)) + '</b> ' + activityText(x) + (t ? ' <span class="muted">· ' + taskBtn(t.id, esc(t.title)) + '</span>' : '') + '</span><span class="took">' + esc(fmtMins(x.minutes)) + '</span></div>'; }).join('') : '<p class="cc-empty">No activity logged for this business yet.</p>') + '</section>';
@@ -4643,7 +4720,7 @@ async function ccStart() {
 function ccReset() {
   if (ccChannel && sb) { sb.removeChannel(ccChannel); ccChannel = null; }
   D.streams = []; D.jobs = []; D.activity = []; D.briefs = []; D.questions = [];
-  cc.loaded = false; cc.error = null; cc.taskActs = {}; cc.actVersion++; cc.msgDraft = ''; cc.ansDraft = {};
+  cc.loaded = false; cc.error = null; cc.taskActs = {}; cc.actVersion++; cc.msgDraft = ''; cc.att = {}; attStore();
 }
 
 /* ---------- Actions ---------- */
@@ -4659,7 +4736,7 @@ async function decide(briefId, i, text) {
   const b = D.briefs.find(x => x.id === briefId);
   const d = pendingDecision(b);
   const own = String(text || '').trim();
-  if (!d || (!own && !d.options[i])) return;
+  if (!d || (!own && !d.options[i])) return false;
   const opt = own ? null : d.options[i];
   const act = (opt && opt.action) || null;
   let did = '';
@@ -4669,44 +4746,47 @@ async function decide(briefId, i, text) {
   const now = new Date().toISOString();
   const label = own || opt.label || ('Option ' + (i + 1));
   const up = await sb.from('briefs').update({ decision_choice: label, decided_at: now }).eq('id', briefId);
-  if (up.error) { toast('Could not record your decision: ' + up.error.message); return; }
+  if (up.error) { toast('Could not record your decision: ' + up.error.message); return false; }
   b.decision_choice = label; b.decided_at = now;
   const anyAct = d.options.map(o => o && o.action).find(x => x && x.task_id);
   const task = getTask(d.task_id || (act && act.task_id) || (anyAct && anyAct.task_id)) || null;
   await sb.from('activity').insert({ who: 'Ifran', kind: 'decision', stream: b.stream || (task ? taskStream(task) : null), task_id: task ? task.id : null, description: 'Chose “' + label + '”' + (d.question ? ' on: ' + d.question : '') });
-  delete cc.ansDraft['d-' + briefId];
   toast('Decision recorded' + did + (task ? ' and logged on the task.' : '.'));
   ccScheduleReload();
-  render();
+  return true;
 }
 /* Answer a question from the Chief of Staff or an agent. The answer is kept on the question and
    logged on its task, so it sits in that task's history. */
 async function answerQuestion(id, text) {
   const q = D.questions.find(x => x.id === id);
   const ans = String(text || '').trim();
-  if (!q || q.answered_at) return;
-  if (!ans) { toast('Type an answer, or pick one of the options'); return; }
+  if (!q || q.answered_at || !ans) return false;
   const now = new Date().toISOString();
   const up = await sb.from('questions').update({ answer: ans, answered_at: now }).eq('id', id);
-  if (up.error) { toast('Could not record your answer: ' + up.error.message); return; }
+  if (up.error) { toast('Could not record your answer: ' + up.error.message); return false; }
   q.answer = ans; q.answered_at = now;
   const task = q.task_id ? getTask(q.task_id) : null;
-  const log = await sb.from('activity').insert({ who: 'Ifran', kind: 'decision', stream: q.stream || (task ? taskStream(task) : null), task_id: task ? task.id : null, description: 'Answered “' + ans + '” to ' + (q.who || 'Chief of Staff') + '’s question: ' + q.question });
-  delete cc.ansDraft['q-' + id];
-  toast(log.error ? 'Answer saved, but it could not be logged on the task.' : task ? 'Answer recorded and logged on the task.' : 'Answer recorded.');
+  const log = await sb.from('activity').insert({ who: 'Ifran', kind: 'decision', stream: q.stream || (task ? taskStream(task) : null), task_id: task ? task.id : null, description: q.kind === 'review' ? ans + '. Asked by ' + (q.who || 'Chief of Staff') + ': ' + q.question : 'Answered “' + ans + '” to ' + (q.who || 'Chief of Staff') + '’s question: ' + q.question });
+  const what = q.kind === 'review' ? 'Signed off' : 'Answer recorded';
+  toast(log.error ? what + ', but it could not be logged on the task.' : task ? what + ' and logged on the task.' : what + '.');
   ccScheduleReload();
-  render();
+  return true;
 }
-/* A finished job that only needed Ifran to see or do something: he can clear it himself. */
+/* A job that needed Ifran, signed off by him. A finished job becomes Done. One still in hand goes
+   back to Idle (paused) for its agent to pick up again, and the sign-off is noted on its task. */
 async function jobDealtWith(id) {
   const j = D.jobs.find(x => x.id === id);
-  if (!j || !j.finished_at) return;
-  const up = await sb.from('agent_jobs').update({ status: 'Done' }).eq('id', id);
-  if (up.error) { toast('Could not update the job: ' + up.error.message); return; }
-  j.status = 'Done';
-  toast('Marked as dealt with.');
+  if (!j) return false;
+  const next = j.finished_at ? 'Done' : 'Idle';
+  const up = await sb.from('agent_jobs').update({ status: next }).eq('id', id);
+  if (up.error) { toast('Could not update the job: ' + up.error.message); return false; }
+  j.status = next;
+  if (j.task_id && getTask(j.task_id)) {
+    await sb.from('activity').insert({ who: 'Ifran', kind: 'decision', stream: j.stream || null, task_id: j.task_id, description: 'Signed off what ' + j.agent + ' needed: ' + (j.step_note || j.title) });
+  }
+  toast('Signed off.');
   ccScheduleReload();
-  render();
+  return true;
 }
 async function sendCosMessage(text) {
   const msg = String(text || '').trim();
@@ -4751,17 +4831,22 @@ function ccClick(e) {
   else if (act === 'make-live-cancel') { cc.makeLive = null; render(); }
   else if (act === 'set-pri') {
     const t = getTask(b.dataset.tid); const p = Number(b.dataset.p);
-    if (t && setPriorityLive(t.id, p)) { cc.makeLive = null; toast('“' + t.title + '” is now live at P' + p + '.'); render(); }
+    if (t && setPriorityLive(t.id, p)) { if (t.status === 'hold') { t.status = 'todo'; save(); } cc.makeLive = null; toast('“' + t.title + '” is now live at P' + p + '.'); render(); }
   }
   else if (act === 'show-noprio') { ui.view = 'list'; ui.filterArea = null; ui.filterProject = null; ui.fQuad = ''; ui.fStatus = ''; ui.fPri = '0'; render(); document.getElementById('content').scrollTop = 0; }
   else if (act === 'show-loose') { ui.view = 'list'; ui.filterArea = null; ui.filterProject = null; ui.fQuad = ''; ui.fStatus = ''; ui.fPri = ''; ui.search = ''; render(); document.getElementById('content').scrollTop = 0; }
-  else if (act === 'ans-opt') {
-    b.disabled = true;
-    if (b.dataset.kind === 'd') decide(b.dataset.id, Number(b.dataset.i));
-    else { const q = D.questions.find(x => x.id === b.dataset.id); answerQuestion(b.dataset.id, q ? optionLabels(q.options)[Number(b.dataset.i)] : ''); }
+  else if (act === 'att-open') {
+    // Pressing a card opens its task. Its own boxes, buttons and links do their own job and nothing more.
+    if (e.target.closest('input, textarea, label, a, button')) return true;
+    openEdit(b.dataset.tid);
   }
+  else if (act === 'att-opt') {   // choosing an option only marks it; Confirm is what records it
+    const d = attDraft(b.dataset.key), i = Number(b.dataset.i);
+    d.opt = d.opt === i ? null : i;
+    attStore(); render(); refocus('[data-cc="att-opt"][data-key="' + b.dataset.key + '"][data-i="' + i + '"]');
+  }
+  else if (act === 'att-confirm') { b.disabled = true; confirmAttention(b.dataset.kind, b.dataset.id).then(() => { b.disabled = false; }); }
   else if (act === 'copy-handoff') { copyHandoff(b.dataset.brief, Number(b.dataset.i)); }
-  else if (act === 'job-done') { b.disabled = true; jobDealtWith(b.dataset.id); }
   else if (act === 'cos-biz') { cc.cosBizOpen[b.dataset.k] = !cc.cosBizOpen[b.dataset.k]; render(); refocus('[data-cc="cos-biz"][data-k="' + b.dataset.k + '"]'); }
   else if (act === 'dictate') { toggleDictation(); }
   return true;
@@ -4769,17 +4854,17 @@ function ccClick(e) {
 document.addEventListener('input', (e) => {
   if (!e.target) return;
   if (e.target.id === 'cos-msg') cc.msgDraft = e.target.value;
-  else if (e.target.dataset && e.target.dataset.ans) cc.ansDraft[e.target.dataset.ans] = e.target.value;   // survives a re-render
+  else if (e.target.dataset && e.target.dataset.ans) { attDraft(e.target.dataset.ans).text = e.target.value; attStore(); }   // survives a redraw and a refresh
+});
+/* Ticking the box only arms Confirm. */
+document.addEventListener('change', (e) => {
+  const key = e.target && e.target.dataset ? e.target.dataset.tick : null;
+  if (!key) return;
+  attDraft(key).tick = e.target.checked; attStore();
+  const btn = e.target.closest('.att-sign') ? e.target.closest('.att-sign').querySelector('.att-confirm') : null;
+  if (btn) btn.disabled = !e.target.checked;
 });
 document.addEventListener('submit', (e) => {
-  const ans = e.target.closest('[data-form="ans"]');
-  if (ans) {
-    e.preventDefault();
-    const text = cc.ansDraft[ans.dataset.kind + '-' + ans.dataset.id] || '';
-    if (!text.trim()) { toast('Type an answer, or pick one of the options'); return; }
-    if (ans.dataset.kind === 'd') decide(ans.dataset.id, -1, text); else answerQuestion(ans.dataset.id, text);
-    return;
-  }
   const f = e.target.closest('[data-form="msg"]');
   if (!f) return;
   e.preventDefault();
