@@ -4409,8 +4409,8 @@ async function confirmAttention(kind, id) {
 function attentionPanel() {
   const items = attentionItems();
   const head = '<div class="plan-head"><div class="t"><h2>Needs your attention' + (items.length ? '<span class="att-n">' + items.length + '</span>' : '') + '</h2>' +
-    '<span>' + (items.length ? (cc.attOpen ? 'Each stays here until you tick it and press Confirm. Press a card to open its task; that does not sign it off.' : plural(items.length, 'item') + ' waiting. Hidden for now; nothing has been signed off.') : (cc.loaded ? 'Nothing is waiting on your direction.' : 'Loading…')) + '</span></div>' +
-    (items.length ? '<button type="button" class="btn" data-cc="att-toggle" aria-expanded="' + cc.attOpen + '" aria-controls="att-body">' + (cc.attOpen ? 'Hide' : 'Show') + '</button>' : '') + '</div>';
+    '<span>' + (items.length ? (cc.attOpen ? 'Each stays here until you tick it and press Confirm. Press a card to open its task; that does not sign it off.' : plural(items.length, 'item') + ' waiting. Hidden for now; nothing has been signed off.') : (!cc.loaded ? 'Loading…' : cc.attOpen ? 'Nothing is waiting on your direction.' : 'Hidden. Nothing is waiting on your direction.')) + '</span></div>' +
+    '<button type="button" class="btn" data-cc="att-toggle" aria-expanded="' + cc.attOpen + '" aria-controls="att-body">' + (cc.attOpen ? 'Hide' : 'Show') + '</button></div>';
   if (!items.length || !cc.attOpen) return '<section class="panel att-empty" aria-label="Needs your attention">' + head + '</section>';
   // One column per business, like the Action plan; anything without a business sits under General
   const cols = [];
