@@ -516,6 +516,8 @@
   .f-textarea.f-status { min-height: 0; resize: none; font-weight: 500; overflow: hidden; }
   .wait-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
   .wait-row > div { flex: 1; min-width: 150px; }
+  .wait-row > div[hidden] { display: none; }
+  .hold-note { font-size: 12.5px; line-height: 1.5; color: var(--ink-faint); margin-top: 8px; }
   .sheet.task-sheet { padding-bottom: 0; }
   /* Steps with the task's optional picture beside them (above them on a phone) */
   .steps-wrap { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
@@ -928,6 +930,7 @@
   /* Needs your attention: laid out like the Action plan, one column per business */
   .cc .att-n { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 8px; border-radius: 999px; background: var(--need-bg); color: var(--need-fg); font-size: 12px; font-weight: 600; vertical-align: 2px; }
   .cc .att-empty .plan-head { border-bottom: 0; padding: 10px 16px; }
+  .cc .att-empty .plan-head .btn { flex: 0 0 auto; }
   .cc .att-empty .plan-head h2 { font-size: 15px; }
   .cc div.plan-name b { cursor: default; }
   .cc .att-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 10px; min-width: 0; }
@@ -981,6 +984,15 @@
 
   /* Fleet rows say what the job is doing and what comes back; plan cards can carry a small picture */
   .cc .fjob .jd { display: block; margin-top: 2px; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+  /* The top four priority 1 tasks: one row of four above the business columns */
+  .cc .p1-row { padding: 12px 16px; border-bottom: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 6px; }
+  .cc .p1-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .cc .p1-item { height: 100%; }
+  .cc .p1-biz { display: flex; align-items: center; gap: 5px; font-style: normal; font-size: 10.5px; font-weight: 600; }
+  .cc .p1-biz .dot { width: 6px; height: 6px; }
+  .cc .p1-more { font-size: 11px; color: var(--muted); }
+  @media (max-width: 880px) { .cc .p1-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 460px) { .cc .p1-grid { grid-template-columns: minmax(0, 1fr); } }
   .cc .plan-item .plan-thumb { width: 38px; height: 38px; border-radius: 8px; object-fit: cover; flex: 0 0 auto; margin-left: auto; }
   .cc .biz-hint { font-size: 12.5px; color: var(--muted); }
 
@@ -1215,8 +1227,8 @@ function save() {
 
 const baseline = { tasks: {}, projects: {}, areas: {}, settings: null };
 
-const taskToRow = (t) => ({ id: t.id, title: t.title, notes: t.notes || '', project_id: t.projectId || null, area_id: t.areaId || null, parent_id: t.parentId || null, due: t.due || null, quadrant: t.quadrant || null, priority: t.priority || null, status: t.status || 'todo', focus: !!t.focus, steps: t.steps || [], sort_order: t.sortOrder || 0, created_at: t.createdAt || 0, completed_at: t.completedAt || null, waiting_on: t.waitingOn || null, follow_up: t.followUp || null, image_path: t.imagePath || null, image_thumb: t.imageThumb || null, task_type: taskTypeOf(t) });
-const rowToTask = (r) => ({ id: r.id, title: r.title, notes: r.notes || '', projectId: r.project_id || null, areaId: r.area_id || null, parentId: r.parent_id || null, due: r.due || null, quadrant: r.quadrant || null, priority: r.priority || null, status: r.status || 'todo', focus: !!r.focus, steps: Array.isArray(r.steps) ? r.steps : [], sortOrder: Number(r.sort_order) || 0, createdAt: Number(r.created_at) || 0, completedAt: r.completed_at === null ? null : Number(r.completed_at), updatedAt: r.updated_at || null, waitingOn: r.waiting_on || null, followUp: r.follow_up || null, imagePath: r.image_path || null, imageThumb: r.image_thumb || null, taskType: r.task_type || null, currentStatus: r.current_status || null, statusAt: r.status_at || null });
+const taskToRow = (t) => ({ id: t.id, title: t.title, notes: t.notes || '', project_id: t.projectId || null, area_id: t.areaId || null, parent_id: t.parentId || null, due: t.due || null, quadrant: t.quadrant || null, priority: t.priority || null, status: t.status || 'todo', focus: !!t.focus, steps: t.steps || [], sort_order: t.sortOrder || 0, created_at: t.createdAt || 0, completed_at: t.completedAt || null, waiting_on: t.waitingOn || null, follow_up: t.followUp || null, image_path: t.imagePath || null, image_thumb: t.imageThumb || null, task_type: taskTypeOf(t), return_priority: returnPriorityOf(t) });
+const rowToTask = (r) => ({ id: r.id, title: r.title, notes: r.notes || '', projectId: r.project_id || null, areaId: r.area_id || null, parentId: r.parent_id || null, due: r.due || null, quadrant: r.quadrant || null, priority: r.priority || null, status: r.status || 'todo', focus: !!r.focus, steps: Array.isArray(r.steps) ? r.steps : [], sortOrder: Number(r.sort_order) || 0, createdAt: Number(r.created_at) || 0, completedAt: r.completed_at === null ? null : Number(r.completed_at), updatedAt: r.updated_at || null, waitingOn: r.waiting_on || null, followUp: r.follow_up || null, imagePath: r.image_path || null, imageThumb: r.image_thumb || null, taskType: r.task_type || null, returnPriority: r.return_priority || null, currentStatus: r.current_status || null, statusAt: r.status_at || null });
 /* currentStatus and statusAt are deliberately not in taskToRow. The database refreshes them whenever an update
    is logged on a task, so the app only reads them here and writes them on their own (pushStatusLine). That way a
    stale copy on one device can never overwrite a newer status line. */
@@ -1588,7 +1600,7 @@ function addTask(fields) {
     id: uid(), title: '', notes: '', projectId: null, areaId: null, parentId: null, due: null,
     quadrant: null, priority: null, status: 'todo', focus: false, steps: [],
     sortOrder: minOrder - 1, createdAt: Date.now(), completedAt: null,
-    waitingOn: null, followUp: null, currentStatus: null, statusAt: null, taskType: null,
+    waitingOn: null, followUp: null, currentStatus: null, statusAt: null, taskType: null, returnPriority: null,
   }, fields);
   if (!t.title.trim()) return null;
   state.tasks.unshift(t);
@@ -1604,7 +1616,7 @@ function toggleDone(id) {
   if (t.status === 'done') {
     t.status = 'todo'; t.completedAt = null;
   } else {
-    t.status = 'done'; t.completedAt = Date.now();
+    t.status = 'done'; t.completedAt = Date.now(); t.returnPriority = null;
     toast('Completed. It is in the Archive with its history.', { label: 'Undo', fn: () => { const x = getTask(id); if (x && x.status === 'done') toggleDone(id); } });
   }
   save(); render();
@@ -1651,6 +1663,25 @@ function taskAreaId(t) {
 /* Waiting on someone: the board status, or a name in the optional "Waiting on" field. */
 function isWaiting(t) { return t.status !== 'done' && (t.status === 'waiting' || !!t.waitingOn); }
 function chaseDue(t) { return isWaiting(t) && !!t.followUp && t.followUp <= todayISO(); }
+/* A parked task says when it comes back (followUp) and the priority it comes back at (1 or 2).
+   Both are chosen when it is parked; nothing is worked out later. */
+function returnPriorityOf(t) { return t && (t.returnPriority === 1 || t.returnPriority === 2) ? t.returnPriority : null; }
+function returnDue(t) { return !!returnPriorityOf(t) && !!t.followUp && t.followUp <= todayISO() && t.status !== 'done'; }
+/* On its date a parked task goes back to its stated priority. The database does this itself every
+   hour; the app also asks when it opens or wakes, so the list on screen is never a day behind. */
+let returning = false;
+async function returnDueTasks() {
+  if (!sb || !sbUser || returning || !state.tasks.some(returnDue)) return;
+  if (dirtyRev !== syncedRev || syncInFlight) return;   // let unsaved work reach the cloud first
+  returning = true;
+  try {
+    const { data, error } = await sb.rpc('return_due_tasks');
+    if (error || !data) return;
+    await softRefresh();
+    toast(data + (data === 1 ? ' parked task is' : ' parked tasks are') + ' back today, at the priority set when ' + (data === 1 ? 'it was' : 'they were') + ' parked.');
+  } catch (e) { /* offline: the hourly run in the database will do it */ }
+  finally { returning = false; }
+}
 /* Steps can carry their own optional due date. */
 function nextStepDue(t) {
   let best = null;
@@ -1936,6 +1967,9 @@ function taskRowHTML(t, opts) {
     if (t.followUp) meta.push('<span class="m-due ' + dueClass(t.followUp) + '" title="Date to chase this up">Follow up ' + esc(fmtDueIn(t.followUp)) + '</span>');
   } else if (!opts.hideStatus && (t.status === 'doing' || t.status === 'hold')) {
     meta.push('<span class="chip st">' + esc(statusName(t.status)) + '</span>');
+  }
+  if (t.status === 'hold' && t.followUp) {
+    meta.push('<span class="m-due" title="The date this parked task comes back, and the priority it comes back at">Back ' + esc(fmtDueIn(t.followUp)) + (returnPriorityOf(t) ? ' at P' + returnPriorityOf(t) : '') + '</span>');
   }
   const stepTotal = (t.steps || []).length;
   if (stepTotal) {
@@ -3053,7 +3087,7 @@ const ICON_CAL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" st
 
 /* The task sheet. Order, top to bottom: name, description, current status, steps, project and group,
    the sorting fields, then History and updates at the very bottom. Save stays pinned in view. */
-function openEdit(id) {
+function openEdit(id, preset) {
   const t = getTask(id);
   if (!t) return;
   ui.editingId = id;
@@ -3104,9 +3138,13 @@ function openEdit(id) {
     '<button class="pick' + (!taskTypeOf(t) ? ' on' : '') + '" data-type="">Not set</button></div></div>' +
     '<div class="f-row"><span class="f-label">Status</span><div class="pick-row" id="etStats">' + statBtns + '</div>' +
     '<div class="wait-row">' +
-    '<div><label class="f-label" for="etWait">Waiting on<span class="f-aside">optional</span></label><input class="f-input" id="etWait" maxlength="80" autocomplete="off" placeholder="Who or what, e.g. Arjen, an agent" value="' + esc(t.waitingOn || '') + '"></div>' +
-    '<div><label class="f-label" for="etFollow">Follow up on<span class="f-aside">optional</span></label><input class="f-input" id="etFollow" type="date" value="' + esc(t.followUp || '') + '"></div>' +
-    '</div></div>' +
+    '<div id="etWaitBox"><label class="f-label" for="etWait">Waiting on<span class="f-aside">optional</span></label><input class="f-input" id="etWait" maxlength="80" autocomplete="off" placeholder="Who or what, e.g. Arjen, an agent" value="' + esc(t.waitingOn || '') + '"></div>' +
+    '<div><label class="f-label" for="etFollow" id="etFollowLbl">Follow up on<span class="f-aside">optional</span></label><input class="f-input" id="etFollow" type="date" value="' + esc(t.followUp || '') + '"></div>' +
+    '<div id="etReturnBox" hidden><span class="f-label">Returns at</span><div class="pick-row" id="etReturn">' +
+    [1, 2].map(p => '<button class="pick" data-ret="' + p + '">P' + p + '</button>').join('') + '</div></div>' +
+    '</div>' +
+    '<p class="hold-note" id="etHoldNote" hidden>Parking a task needs both: the date it comes back, and whether it returns at P1 or P2. On that date Sorted puts it back at that priority.</p>' +
+    '</div>' +
     '<div class="f-row"><span class="f-label">Quadrant</span><div class="pick-row" id="etQuads">' + quadBtns + '</div></div>' +
     '<div class="f-row"><span class="f-label">Today list</span><button class="pick' + (t.focus ? ' on' : '') + '" id="etFocus">' + (t.focus ? '&#9733; In Today focus' : '&#9734; Add to Today focus') + '</button></div>' +
     histBlock +
@@ -3118,7 +3156,7 @@ function openEdit(id) {
 
   const root = document.getElementById('modalRoot');
   // Steps keep every field they came with (an agent may have set a due date), not just the ones shown here
-  const local = { quadrant: t.quadrant, status: t.status, focus: t.focus, priority: t.priority, taskType: taskTypeOf(t), deleteArmed: false,
+  const local = { quadrant: t.quadrant, status: t.status, focus: t.focus, priority: t.priority, taskType: taskTypeOf(t), returnPriority: returnPriorityOf(t), deleteArmed: false,
     parentId: t.parentId || null, backTo: null, dateOpen: null,
     steps: (t.steps || []).map(st => Object.assign({}, st, { id: st.id || uid(), title: st.title, done: !!st.done })) };
   const detachBtn = root => {
@@ -3257,7 +3295,23 @@ function openEdit(id) {
   // chase) marks the task as waiting, and putting it back into play clears them.
   const waitEl = root.querySelector('#etWait');
   const followEl = root.querySelector('#etFollow');
-  const paintStats = () => root.querySelectorAll('#etStats .pick').forEach(x => x.classList.toggle('on', x.dataset.status === local.status));
+  // On hold is how a task is parked. It swaps the waiting pair for the two things parking needs:
+  // the date it comes back and the priority it comes back at.
+  const paintStats = () => {
+    root.querySelectorAll('#etStats .pick').forEach(x => x.classList.toggle('on', x.dataset.status === local.status));
+    const hold = local.status === 'hold';
+    root.querySelector('#etWaitBox').hidden = hold;
+    root.querySelector('#etReturnBox').hidden = !hold;
+    root.querySelector('#etHoldNote').hidden = !hold;
+    root.querySelector('#etFollowLbl').innerHTML = hold ? 'Comes back on' : 'Follow up on<span class="f-aside">optional</span>';
+    root.querySelectorAll('#etReturn .pick').forEach(x => x.classList.toggle('on', Number(x.dataset.ret) === local.returnPriority));
+  };
+  root.querySelector('#etReturn').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ret]');
+    if (!b) return;
+    local.returnPriority = Number(b.dataset.ret);
+    paintStats();
+  });
   const onWaitEdit = () => {
     const filled = !!(waitEl.value.trim() || followEl.value);
     if (filled && (local.status === 'todo' || local.status === 'doing')) { local.backTo = local.status; local.status = 'waiting'; paintStats(); }
@@ -3272,8 +3326,11 @@ function openEdit(id) {
     local.status = b.dataset.status;
     local.backTo = null;
     if (local.status === 'todo' || local.status === 'doing') { waitEl.value = ''; followEl.value = ''; }
+    if (local.status !== 'hold') local.returnPriority = null;
     paintStats();
   });
+  if (preset && preset.status) local.status = preset.status;   // e.g. dragged to On hold on the Board: finish parking it here
+  paintStats();
   root.querySelector('#etFocus').addEventListener('click', (e) => {
     local.focus = !local.focus;
     e.currentTarget.classList.toggle('on', local.focus);
@@ -3292,6 +3349,9 @@ function openEdit(id) {
   root.querySelector('#etSave').addEventListener('click', () => {
     const title = root.querySelector('#etTitle').value.trim();
     if (!title) { toast('The task needs a title'); return; }
+    const hold = local.status === 'hold';
+    if (hold && (!followEl.value || !local.returnPriority)) { toast('To park it, choose the date it comes back and whether it returns at P1 or P2'); return; }
+    if (hold && followEl.value <= todayISO()) { toast('Choose a date after today for it to come back'); return; }
     const cur = getTask(t.id) || t;   // the live copy: a sync may have replaced the object while the sheet was open
     cur.title = title;
     cur.notes = notesEl.value.trim();
@@ -3305,8 +3365,9 @@ function openEdit(id) {
     cur.steps = local.steps;
     cur.parentId = local.parentId;
     const back = local.status === 'todo' || local.status === 'doing';
-    cur.waitingOn = back ? null : (oneLine(waitEl.value) || null);
+    cur.waitingOn = back || hold ? null : (oneLine(waitEl.value) || null);
     cur.followUp = back ? null : (followEl.value || null);
+    cur.returnPriority = hold ? local.returnPriority : null;
     if (local.status !== cur.status) {
       cur.status = local.status;
       cur.completedAt = cur.status === 'done' ? Date.now() : null;
@@ -3965,11 +4026,18 @@ document.getElementById('content').addEventListener('drop', (e) => {
     t.quadrant = Number(zone.dataset.quad) || null;
   } else if (zone.dataset.status) {
     const st = zone.dataset.status;
+    if (st === 'hold' && t.status !== 'hold') {
+      render();
+      openEdit(t.id, { status: 'hold' });
+      toast('Choose when it comes back and at what priority, then Save');
+      return;
+    }
     if (st !== t.status) {
       t.status = st;
       t.completedAt = st === 'done' ? Date.now() : null;
       // Dragged back into play: it is no longer waiting on anyone
       if (st === 'todo' || st === 'doing') { t.waitingOn = null; t.followUp = null; }
+      if (st !== 'hold') t.returnPriority = null;
     }
   }
   save(); render();
@@ -4008,6 +4076,7 @@ const cc = {
   loaded: false, error: null,
   cosOpen: ccRecall('cosOpen', true),
   planOpen: ccRecall('planOpen', true),
+  attOpen: ccRecall('attOpen', true),
   homePeriod: 'Week',
   actFilter: 'All', actShown: ACTIVITY_PAGE,
   fleetOpen: null, cosBizOpen: {}, att: ccRecall('att', {}) || {},
@@ -4340,8 +4409,9 @@ async function confirmAttention(kind, id) {
 function attentionPanel() {
   const items = attentionItems();
   const head = '<div class="plan-head"><div class="t"><h2>Needs your attention' + (items.length ? '<span class="att-n">' + items.length + '</span>' : '') + '</h2>' +
-    '<span>' + (items.length ? 'Each stays here until you tick it and press Confirm. Press a card to open its task; that does not sign it off.' : (cc.loaded ? 'Nothing is waiting on your direction.' : 'Loading…')) + '</span></div></div>';
-  if (!items.length) return '<section class="panel att-empty" aria-label="Needs your attention">' + head + '</section>';
+    '<span>' + (items.length ? (cc.attOpen ? 'Each stays here until you tick it and press Confirm. Press a card to open its task; that does not sign it off.' : plural(items.length, 'item') + ' waiting. Hidden for now; nothing has been signed off.') : (!cc.loaded ? 'Loading…' : cc.attOpen ? 'Nothing is waiting on your direction.' : 'Hidden. Nothing is waiting on your direction.')) + '</span></div>' +
+    '<button type="button" class="btn" data-cc="att-toggle" aria-expanded="' + cc.attOpen + '" aria-controls="att-body">' + (cc.attOpen ? 'Hide' : 'Show') + '</button></div>';
+  if (!items.length || !cc.attOpen) return '<section class="panel att-empty" aria-label="Needs your attention">' + head + '</section>';
   // One column per business, like the Action plan; anything without a business sits under General
   const cols = [];
   const colFor = (it) => {
@@ -4353,7 +4423,7 @@ function attentionPanel() {
   };
   items.forEach(it => colFor(it).items.push(it));
   cols.sort((a, b) => a.pos - b.pos);
-  return '<section class="panel" aria-label="Needs your attention" style="overflow:hidden">' + head + '<div class="plan-grid">' + cols.map(c => {
+  return '<section class="panel" aria-label="Needs your attention" style="overflow:hidden">' + head + '<div class="plan-grid" id="att-body">' + cols.map(c => {
     const nm = '<b><span class="dot" style="background:' + c.L.colour + '"></span>' + esc(c.L.name) + '</b><span>' + c.items.length + ' waiting</span>';
     return '<div class="plan-col">' + (c.href ? '<a class="plan-name" href="' + c.href + '">' + nm + '</a>' : '<div class="plan-name">' + nm + '</div>') + c.items.map(it => attentionCard(it, c.L)).join('') + '</div>';
   }).join('') + '</div></section>';
@@ -4449,6 +4519,23 @@ function planNote(t) {
   if (isQuiet(t) && bits.length < 2) bits.push('Quiet ' + daysAgo(ms(t.updatedAt)) + ' d');
   return bits.slice(0, 2).join(' · ');
 }
+/* The top four priority 1 tasks across every business, soonest due first, in one row of four
+   above the business columns. A task with no due date comes after those that have one. */
+const P1_ROW = 4;
+function p1Row() {
+  const all = myTasks().filter(t => isLive(t) && t.priority === 1).sort(byDueThenOrder);
+  if (!all.length) return '';
+  const cards = all.slice(0, P1_ROW).map(t => {
+    const a = areaOf(taskAreaId(t));
+    const L = a ? paint(a.name, a.colour) : paint('No group', NONE_COLOUR);
+    const note = [taskTypeName(t), planNote(t)].filter(Boolean).join(' · ');
+    return '<button type="button" class="plan-item p1-item" data-task="' + esc(t.id) + '" title="Open this task" style="background:' + L.soft + '"><span class="p" style="color:' + L.ink + '">P1</span><span class="x">' +
+      '<i class="p1-biz" style="color:' + L.ink + '"><span class="dot" style="background:' + L.colour + '"></span>' + esc(L.name) + '</i><b>' + esc(t.title) + '</b>' +
+      (note ? '<span style="color:' + L.ink + '">' + esc(note) + '</span>' : '') + '</span>' + thumbImg(t, 'plan-thumb') + '</button>';
+  }).join('');
+  const more = all.length > P1_ROW ? '<span class="p1-more">Showing the four due soonest of ' + all.length + ' at priority 1.</span>' : '';
+  return '<div class="p1-row" role="group" aria-label="Top priority 1 tasks, soonest due first"><div class="p1-grid">' + cards + '</div>' + more + '</div>';
+}
 function actionPlan() {
   const visJobs = visibleJobs();
   const cols = bizList().map(b => {
@@ -4459,7 +4546,7 @@ function actionPlan() {
     '<button type="button" class="btn" data-cc="plan-toggle" aria-expanded="' + cc.planOpen + '" aria-controls="plan-body">' + (cc.planOpen ? 'Hide' : 'Show action plan') + '</button></div>';
   let body = '';
   if (cc.planOpen) {
-    body = cols.length ? '<div class="plan-grid" id="plan-body">' + cols.map(c => {
+    body = p1Row() + (cols.length ? '<div class="plan-grid" id="plan-body">' + cols.map(c => {
       const L = c.b.L;
       const items = c.items.slice(0, 3).map(t => {
         const note = [taskTypeName(t), planNote(t)].filter(Boolean).join(' · ');
@@ -4467,7 +4554,7 @@ function actionPlan() {
       }).join('');
       const more = c.items.length > 3 ? '<a class="more" href="' + c.b.href + '">+ ' + (c.items.length - 3) + ' more</a>' : '';
       return '<div class="plan-col"><a class="plan-name" href="' + c.b.href + '"><b><span class="dot" style="background:' + L.colour + '"></span>' + esc(L.name) + '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9AA0AC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></b><span>' + c.live + ' live' + (c.jobs ? ' · ' + plural(c.jobs, 'agent job') : '') + '</span></a>' + items + more + '</div>';
-    }).join('') + '</div>' : '<div id="plan-body" class="panel-pad"><p class="cc-empty">Nothing is at priority 1, priority 2 or starred yet. Give a task a priority, or star it, and it appears here.</p></div>';
+    }).join('') + '</div>' : '<div id="plan-body" class="panel-pad"><p class="cc-empty">Nothing is at priority 1, priority 2 or starred yet. Give a task a priority, or star it, and it appears here.</p></div>');
   }
   return '<section class="panel" aria-label="Action plan" style="overflow:hidden">' + head + body + '</section>';
 }
@@ -4603,7 +4690,7 @@ function businessPage(a) {
       const ctrl = picking
         ? '<span class="vh">Choose a priority for ' + esc(t.title) + '</span>' + [1, 2, 3].map(p => '<button type="button" class="pb pri" data-cc="set-pri" data-tid="' + esc(t.id) + '" data-p="' + p + '">P' + p + '</button>').join('') + '<button type="button" class="pb" data-cc="make-live-cancel">Cancel</button>'
         : '<button type="button" class="pb" data-cc="make-live" data-tid="' + esc(t.id) + '" aria-label="Make ' + esc(t.title) + ' live">Make live</button>';
-      return '<div class="pchip">' + taskBtn(t.id, esc(t.title), 'tt') + (t.status === 'hold' ? '<span class="np">On hold</span>' : noPriority(t) ? '<span class="np">No priority</span>' : '') + ctrl + '</div>';
+      return '<div class="pchip">' + taskBtn(t.id, esc(t.title), 'tt') + (t.status === 'hold' ? '<span class="np">On hold' + (t.followUp ? ' · back ' + esc(fmtDueIn(t.followUp)) + (returnPriorityOf(t) ? ' at P' + returnPriorityOf(t) : '') : '') + '</span>' : noPriority(t) ? '<span class="np">No priority</span>' : '') + ctrl + '</div>';
     }).join('') + '</div>' : '<p class="cc-empty">Nothing parked here.</p>') + '</section>';
   const pActs = '<section class="panel sec" aria-label="Activity on this business" style="gap:2px"><h2 style="margin-bottom:6px">Activity on this business</h2>' +
     (acts.length ? acts.map(x => { const t = x.task_id ? getTask(x.task_id) : null; return '<div class="srow"><span class="w">' + esc(fmtWhen(ms(x.at))) + '</span><span class="x"><b>' + esc(whoLabel(x.who)) + '</b> ' + activityText(x) + (t ? ' <span class="muted">· ' + taskBtn(t.id, esc(t.title)) + '</span>' : '') + '</span><span class="took">' + esc(fmtMins(x.minutes)) + '</span></div>'; }).join('') : '<p class="cc-empty">No activity logged for this business yet.</p>') + '</section>';
@@ -4817,6 +4904,7 @@ function ccClick(e) {
   const refocus = (sel) => { const f = document.querySelector(sel); if (f) f.focus(); };
   if (b.tagName === 'A') e.preventDefault();
   if (act === 'cos-toggle') { cc.cosOpen = !cc.cosOpen; ccStore('cosOpen', cc.cosOpen); render(); refocus('[data-cc="cos-toggle"]'); }
+  else if (act === 'att-toggle') { cc.attOpen = !cc.attOpen; ccStore('attOpen', cc.attOpen); render(); refocus('[data-cc="att-toggle"]'); }
   else if (act === 'plan-toggle') { cc.planOpen = !cc.planOpen; ccStore('planOpen', cc.planOpen); render(); refocus('[data-cc="plan-toggle"]'); }
   else if (act === 'home-period') { cc.homePeriod = v; render(); }
   else if (act === 'act-filter') { cc.actFilter = v; cc.actShown = ACTIVITY_PAGE; render(); }
@@ -4831,7 +4919,7 @@ function ccClick(e) {
   else if (act === 'make-live-cancel') { cc.makeLive = null; render(); }
   else if (act === 'set-pri') {
     const t = getTask(b.dataset.tid); const p = Number(b.dataset.p);
-    if (t && setPriorityLive(t.id, p)) { if (t.status === 'hold') { t.status = 'todo'; save(); } cc.makeLive = null; toast('“' + t.title + '” is now live at P' + p + '.'); render(); }
+    if (t && setPriorityLive(t.id, p)) { if (t.status === 'hold') { t.status = 'todo'; t.followUp = null; t.returnPriority = null; save(); } cc.makeLive = null; toast('“' + t.title + '” is now live at P' + p + '.'); render(); }
   }
   else if (act === 'show-noprio') { ui.view = 'list'; ui.filterArea = null; ui.filterProject = null; ui.fQuad = ''; ui.fStatus = ''; ui.fPri = '0'; render(); document.getElementById('content').scrollTop = 0; }
   else if (act === 'show-loose') { ui.view = 'list'; ui.filterArea = null; ui.filterProject = null; ui.fQuad = ''; ui.fStatus = ''; ui.fPri = ''; ui.search = ''; render(); document.getElementById('content').scrollTop = 0; }
@@ -4914,9 +5002,9 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
   if (!sbUser) return;
   ccScheduleReload();
-  if (Date.now() - hiddenAt > 30000) softRefresh();
+  if (Date.now() - hiddenAt > 30000) softRefresh().then(returnDueTasks);
 });
-setInterval(() => { if (sbUser && document.visibilityState === 'visible') { ccScheduleReload(); softRefresh(); } }, 300000);
+setInterval(() => { if (sbUser && document.visibilityState === 'visible') { ccScheduleReload(); softRefresh().then(returnDueTasks); } }, 300000);
 
 
 /* ================= Auth & boot ================= */
@@ -4985,6 +5073,7 @@ async function enterApp(session) {
   render();
   subscribeRealtime();
   openTaskFromLink();
+  returnDueTasks();
 }
 
 /* A link of the form sorted/#task=<id> (handy for the Chief of Staff and agents to hand out)
